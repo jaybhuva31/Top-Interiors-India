@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AlertCircle, AlertTriangle, Gavel, RefreshCw, Search } from 'lucide-react';
 import axios from 'axios';
-import api, { extractErrorMessage } from '../services/api';
+import api, { extractErrorMessage, toArray } from '../services/api';
 import { useToast } from '../context/ToastContext';
 import Loading from '../components/Loading';
 import Modal from '../components/Modal';
@@ -54,8 +54,8 @@ export default function OpenInquiries() {
           }),
         ]);
         setHasListing(Boolean(openRes.data?.has_listing));
-        setOpenItems(openRes.data?.items || []);
-        setAppliedItems(appliedRes.data?.items || []);
+        setOpenItems(toArray(openRes.data?.items));
+        setAppliedItems(toArray(appliedRes.data?.items));
       } catch (err) {
         if (axios.isCancel(err) || err.name === 'CanceledError') return;
         const msg = extractErrorMessage(err, 'Unable to load open inquiries.');

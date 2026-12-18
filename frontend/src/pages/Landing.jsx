@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -10,7 +10,7 @@ import {
   Quote,
   Search,
 } from 'lucide-react';
-import api, { extractErrorMessage } from '../services/api';
+import api, { extractErrorMessage, toArray, toPlainObject } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import Header from '../components/Header';
@@ -195,6 +195,7 @@ export default function Landing() {
 
   const [vendors, setVendors] = useState([]);
   const [vendorsLoading, setVendorsLoading] = useState(true);
+  const [vendorsError, setVendorsError] = useState('');
 
   const [activeTestimonial, setActiveTestimonial] = useState(0);
 
@@ -210,22 +211,34 @@ export default function Landing() {
   });
   const [sendingInquiry, setSendingInquiry] = useState(false);
 
-  useEffect(() => {
-    Promise.all([
-      api.get('/api/meta/categories'),
-      api.get('/api/meta/locations'),
-      api.get('/api/listings', { params: { page_size: 6 } }),
-    ])
-      .then(([catsRes, locsRes, listingsRes]) => {
-        setCategories(catsRes.data || []);
-        setCitiesByState(locsRes.data?.cities_by_state || {});
-        setVendors(listingsRes.data?.items || []);
-      })
-      .catch(() => {})
-      .finally(() => setVendorsLoading(false));
+  const loadHomepageData = useCallback(async () => {
+    setVendorsLoading(true);
+    setVendorsError('');
+    try {
+      const [catsRes, locsRes, listingsRes] = await Promise.all([
+        api.get('/api/meta/categories'),
+        api.get('/api/meta/locations'),
+        api.get('/api/listings', { params: { page_size: 6 } }),
+      ]);
+      setCategories(toArray(catsRes.data));
+      setCitiesByState(toPlainObject(locsRes.data?.cities_by_state));
+      setVendors(toArray(listingsRes.data?.items));
+    } catch (err) {
+      setVendorsError(
+        extractErrorMessage(err, 'Unable to load live marketplace listings right now.')
+      );
+    } finally {
+      setVendorsLoading(false);
+    }
   }, []);
 
-  const allCities = Array.from(new Set(Object.values(citiesByState).flat())).sort();
+  useEffect(() => {
+    loadHomepageData();
+  }, [loadHomepageData]);
+
+  const allCities = Array.from(
+    new Set(Object.values(toPlainObject(citiesByState)).flatMap((list) => toArray(list)))
+  ).sort();
 
   const handleHeroSearch = (e) => {
     e.preventDefault();
@@ -279,7 +292,7 @@ export default function Landing() {
         showToast('Added to My Favorites.');
       }
       setVendors((prev) =>
-        prev.map((v) => (v.id === item.id ? { ...v, is_favorited: !v.is_favorited } : v))
+        toArray(prev).map((v) => (v.id === item.id ? { ...v, is_favorited: !v.is_favorited } : v))
       );
     } catch (err) {
       showToast(extractErrorMessage(err), 'error');
@@ -369,7 +382,7 @@ export default function Landing() {
                 onChange={(e) => setCatVal(e.target.value)}
               >
                 <option value="">All Categories</option>
-                {categories.map((c) => (
+                {toArray(categories).map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name}
                   </option>
@@ -383,7 +396,7 @@ export default function Landing() {
                 onChange={(e) => setCityVal(e.target.value)}
               >
                 <option value="">All Cities</option>
-                {allCities.map((c) => (
+                {toArray(allCities).map((c) => (
                   <option key={c} value={c}>
                     {c}
                   </option>
@@ -522,6 +535,14 @@ export default function Landing() {
                   </div>
                 </div>
               ))}
+            </div>
+          ) : vendorsError ? (
+            <div className="empty-state-box" style={{ background: '#FFFFFF' }}>
+              <h3>Could Not Load Featured Vendors</h3>
+              <p>{vendorsError}</p>
+              <button type="button" className="btn-editorial-primary" onClick={loadHomepageData}>
+                Retry
+              </button>
             </div>
           ) : vendors.length === 0 ? (
             <div className="empty-state-box" style={{ background: '#FFFFFF' }}>

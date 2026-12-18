@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Eye, EyeOff } from 'lucide-react';
-import api, { extractErrorMessage } from '../services/api';
+import api, { extractErrorMessage, toArray, toPlainObject } from '../services/api';
 import { authService } from '../services/authService';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
@@ -40,17 +40,19 @@ export default function SignUp() {
           api.get('/api/meta/categories'),
           api.get('/api/meta/locations'),
         ]);
-        setCategories(catsRes.data || []);
-        setStates(locsRes.data?.states || []);
-        setCitiesByState(locsRes.data?.cities_by_state || {});
-      } catch {
-        // Handled cleanly if backend unreachable
+        setCategories(toArray(catsRes.data));
+        setStates(toArray(locsRes.data?.states));
+        setCitiesByState(toPlainObject(locsRes.data?.cities_by_state));
+      } catch (err) {
+        setError((prev) =>
+          prev || extractErrorMessage(err, 'Unable to load registration categories and locations.')
+        );
       }
     };
     loadMeta();
   }, []);
 
-  const availableCities = form.state ? citiesByState[form.state] || [] : [];
+  const availableCities = form.state ? toArray(citiesByState[form.state]) : [];
 
   const updateField = (name, value) => {
     setForm((prev) => ({

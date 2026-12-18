@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { AlertCircle, Building2, Mail, Phone, RefreshCw, Search } from 'lucide-react';
 import axios from 'axios';
-import api, { extractErrorMessage } from '../services/api';
+import api, { extractErrorMessage, toArray, toPlainObject } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import Header from '../components/Header';
@@ -96,9 +96,9 @@ export default function VendorDirectory({ roleFilter = '' }) {
       api.get('/api/meta/locations', { signal: controller.signal }),
     ])
       .then(([catsRes, locsRes]) => {
-        setCategories(catsRes.data || []);
-        setStates(locsRes.data?.states || []);
-        setCitiesByState(locsRes.data?.cities_by_state || {});
+        setCategories(toArray(catsRes.data));
+        setStates(toArray(locsRes.data?.states));
+        setCitiesByState(toPlainObject(locsRes.data?.cities_by_state));
       })
       .catch(() => {});
     return () => controller.abort();
@@ -121,8 +121,8 @@ export default function VendorDirectory({ roleFilter = '' }) {
           },
           signal,
         });
-        setListings(data.items || []);
-        setTotal(data.total || 0);
+        setListings(toArray(data?.items));
+        setTotal(Number(data?.total) || 0);
       } catch (err) {
         if (axios.isCancel(err) || err.name === 'CanceledError') return;
         const msg = extractErrorMessage(err, 'Unable to reach the vendor directory service.');
@@ -238,8 +238,10 @@ export default function VendorDirectory({ roleFilter = '' }) {
   };
 
   const allCities = filters.state
-    ? citiesByState[filters.state] || []
-    : Array.from(new Set(Object.values(citiesByState).flat())).sort();
+    ? toArray(citiesByState[filters.state])
+    : Array.from(
+        new Set(Object.values(toPlainObject(citiesByState)).flatMap((list) => toArray(list)))
+      ).sort();
 
   return (
     <div className="editorial-theme page-transition" style={{ backgroundColor: 'var(--cream)' }}>

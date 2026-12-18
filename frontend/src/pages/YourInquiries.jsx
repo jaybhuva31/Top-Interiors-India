@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Eye, MessageSquare, Search } from 'lucide-react';
-import api, { extractErrorMessage } from '../services/api';
+import { AlertCircle, Eye, MessageSquare, RefreshCw, Search } from 'lucide-react';
+import api, { extractErrorMessage, toArray } from '../services/api';
 import { useToast } from '../context/ToastContext';
 import Loading from '../components/Loading';
 import Modal from '../components/Modal';
@@ -9,6 +9,7 @@ import StatusBadge from '../components/StatusBadge';
 export default function YourInquiries() {
   const { showToast } = useToast();
   const [loading, setLoading] = useState(true);
+  const [apiError, setApiError] = useState('');
   const [items, setItems] = useState([]);
   const [total, setTotal] = useState(0);
 
@@ -23,6 +24,7 @@ export default function YourInquiries() {
 
   const fetchInquiries = useCallback(async () => {
     setLoading(true);
+    setApiError('');
     try {
       const { data } = await api.get('/api/inquiries', {
         params: {
@@ -34,10 +36,12 @@ export default function YourInquiries() {
           page_size: pageSize,
         },
       });
-      setItems(data.items || []);
-      setTotal(data.total || 0);
+      setItems(toArray(data?.items));
+      setTotal(Number(data?.total) || 0);
     } catch (err) {
-      showToast(extractErrorMessage(err), 'error');
+      const msg = extractErrorMessage(err, 'Unable to load inquiries.');
+      setApiError(msg);
+      showToast(msg, 'error');
     } finally {
       setLoading(false);
     }
@@ -124,6 +128,14 @@ export default function YourInquiries() {
 
         {loading ? (
           <Loading message="Loading inquiries..." />
+        ) : apiError ? (
+          <div style={{ padding: '44px 16px', textAlign: 'center', color: 'var(--text-muted)', fontSize: 13.5 }}>
+            <AlertCircle size={26} style={{ color: 'var(--danger)', marginBottom: 8 }} />
+            <div style={{ marginBottom: 12, color: 'var(--text-body)' }}>{apiError}</div>
+            <button type="button" className="btn btn-outline-primary btn-sm" onClick={fetchInquiries}>
+              <RefreshCw size={14} /> Retry
+            </button>
+          </div>
         ) : items.length === 0 ? (
           <div style={{ padding: '44px 16px', textAlign: 'center', color: 'var(--text-muted)', fontSize: 13.5 }}>
             <MessageSquare size={26} style={{ color: 'var(--primary)', marginBottom: 8 }} />

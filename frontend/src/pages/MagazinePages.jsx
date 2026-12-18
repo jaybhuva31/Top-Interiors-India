@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { BookOpen, Download, Receipt } from 'lucide-react';
-import api, { extractErrorMessage } from '../services/api';
+import { AlertCircle, BookOpen, Download, Receipt, RefreshCw } from 'lucide-react';
+import api, { extractErrorMessage, toArray } from '../services/api';
 import { useToast } from '../context/ToastContext';
 import Loading from '../components/Loading';
 import StatusBadge from '../components/StatusBadge';
@@ -9,15 +9,27 @@ import StatusBadge from '../components/StatusBadge';
 export function MagazineSubscription() {
   const { showToast } = useToast();
   const [loading, setLoading] = useState(true);
+  const [apiError, setApiError] = useState('');
   const [orders, setOrders] = useState([]);
 
-  useEffect(() => {
-    api
-      .get('/api/magazine')
-      .then((res) => setOrders(res.data?.orders || []))
-      .catch((err) => showToast(extractErrorMessage(err), 'error'))
-      .finally(() => setLoading(false));
+  const loadOrders = useCallback(async () => {
+    setLoading(true);
+    setApiError('');
+    try {
+      const res = await api.get('/api/magazine');
+      setOrders(toArray(res.data?.orders));
+    } catch (err) {
+      const msg = extractErrorMessage(err, 'Unable to load magazine subscriptions.');
+      setApiError(msg);
+      showToast(msg, 'error');
+    } finally {
+      setLoading(false);
+    }
   }, [showToast]);
+
+  useEffect(() => {
+    loadOrders();
+  }, [loadOrders]);
 
   if (loading) return <Loading message="Loading magazine subscriptions..." />;
 
@@ -30,7 +42,16 @@ export function MagazineSubscription() {
         </Link>
       </div>
 
-      {orders.length === 0 ? (
+      {apiError ? (
+        <div className="empty-state-box">
+          <div className="empty-state-icon"><AlertCircle size={24} /></div>
+          <h3>Unable to Load Magazine Subscriptions</h3>
+          <p>{apiError}</p>
+          <button type="button" className="btn btn-primary btn-sm" onClick={loadOrders}>
+            <RefreshCw size={14} /> Retry
+          </button>
+        </div>
+      ) : orders.length === 0 ? (
         <div className="empty-state-box">
           <div className="empty-state-icon"><BookOpen size={24} /></div>
           <h3>No Active Subscription or Orders</h3>
@@ -168,15 +189,19 @@ export function MagazineSubscribe() {
 export function MagazineHistory() {
   const { showToast } = useToast();
   const [loading, setLoading] = useState(true);
+  const [apiError, setApiError] = useState('');
   const [orders, setOrders] = useState([]);
 
   const loadHistory = useCallback(async () => {
     setLoading(true);
+    setApiError('');
     try {
       const { data } = await api.get('/api/magazine');
-      setOrders(data.orders || []);
+      setOrders(toArray(data?.orders));
     } catch (err) {
-      showToast(extractErrorMessage(err), 'error');
+      const msg = extractErrorMessage(err, 'Unable to load payment history.');
+      setApiError(msg);
+      showToast(msg, 'error');
     } finally {
       setLoading(false);
     }
@@ -194,7 +219,16 @@ export function MagazineHistory() {
         <h2 className="page-title">History of Payments</h2>
       </div>
 
-      {orders.length === 0 ? (
+      {apiError ? (
+        <div className="empty-state-box">
+          <div className="empty-state-icon"><AlertCircle size={24} /></div>
+          <h3>Unable to Load Payment History</h3>
+          <p>{apiError}</p>
+          <button type="button" className="btn btn-primary btn-sm" onClick={loadHistory}>
+            <RefreshCw size={14} /> Retry
+          </button>
+        </div>
+      ) : orders.length === 0 ? (
         <div className="empty-state-box">
           <div className="empty-state-icon"><Receipt size={24} /></div>
           <h3>No payment history yet</h3>

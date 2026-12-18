@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Camera, Mail, Phone, User } from 'lucide-react';
-import api, { extractErrorMessage, getAssetUrl } from '../services/api';
+import api, { extractErrorMessage, getAssetUrl, toArray, toPlainObject } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 
@@ -26,8 +26,8 @@ export default function Profile() {
     api
       .get('/api/meta/locations')
       .then((res) => {
-        setStates(res.data?.states || []);
-        setCitiesByState(res.data?.cities_by_state || {});
+        setStates(toArray(res.data?.states));
+        setCitiesByState(toPlainObject(res.data?.cities_by_state));
       })
       .catch(() => {});
   }, []);
@@ -101,7 +101,7 @@ export default function Profile() {
     }
   };
 
-  const availableCities = stateVal ? citiesByState[stateVal] || [] : [];
+  const availableCities = stateVal ? toArray(citiesByState[stateVal]) : [];
   const initial = (user?.full_name || 'V').charAt(0).toUpperCase();
 
   return (

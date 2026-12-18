@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronRight, Eye, MessageSquare, Phone, Star, Store } from 'lucide-react';
-import api, { extractErrorMessage } from '../services/api';
+import { AlertCircle, ChevronRight, Eye, MessageSquare, Phone, RefreshCw, Star, Store } from 'lucide-react';
+import api, { extractErrorMessage, toArray, toPlainObject } from '../services/api';
 import { useToast } from '../context/ToastContext';
 import Loading from '../components/Loading';
 import StatusBadge from '../components/StatusBadge';
@@ -9,17 +9,45 @@ import StatusBadge from '../components/StatusBadge';
 export default function Dashboard() {
   const { showToast } = useToast();
   const [loading, setLoading] = useState(true);
+  const [apiError, setApiError] = useState('');
   const [data, setData] = useState(null);
 
-  useEffect(() => {
-    api
-      .get('/api/dashboard/stats')
-      .then((res) => setData(res.data))
-      .catch((err) => showToast(extractErrorMessage(err), 'error'))
-      .finally(() => setLoading(false));
+  const loadDashboard = useCallback(async () => {
+    setLoading(true);
+    setApiError('');
+    try {
+      const res = await api.get('/api/dashboard/stats');
+      setData(toPlainObject(res.data));
+    } catch (err) {
+      const msg = extractErrorMessage(err, 'Unable to load vendor dashboard.');
+      setApiError(msg);
+      showToast(msg, 'error');
+    } finally {
+      setLoading(false);
+    }
   }, [showToast]);
 
+  useEffect(() => {
+    loadDashboard();
+  }, [loadDashboard]);
+
   if (loading) return <Loading message="Loading dashboard..." />;
+
+  if (apiError) {
+    return (
+      <div className="empty-state-box" style={{ minHeight: 420 }}>
+        <div className="empty-state-icon" style={{ width: 64, height: 64 }}>
+          <AlertCircle size={28} />
+        </div>
+        <h2 style={{ fontSize: 22, fontWeight: 700, marginBottom: 10 }}>Unable to Load Vendor Dashboard</h2>
+        <p>{apiError}</p>
+        <button type="button" className="btn btn-primary" onClick={loadDashboard}>
+          <RefreshCw size={15} />
+          <span>Retry</span>
+        </button>
+      </div>
+    );
+  }
 
   if (!data?.has_listing) {
     return (
@@ -40,7 +68,10 @@ export default function Dashboard() {
     );
   }
 
-  const { listing, stats, recent_inquiries = [], recent_reviews = [] } = data;
+  const listing = toPlainObject(data?.listing);
+  const stats = toPlainObject(data?.stats);
+  const recent_inquiries = toArray(data?.recent_inquiries);
+  const recent_reviews = toArray(data?.recent_reviews);
 
   return (
     <div>

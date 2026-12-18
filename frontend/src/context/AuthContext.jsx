@@ -16,7 +16,11 @@ export function AuthProvider({ children }) {
     }
     try {
       const me = await authService.getMe();
-      setUser(me);
+      if (me && typeof me === 'object' && !Array.isArray(me) && me.id) {
+        setUser(me);
+      } else {
+        setUser(null);
+      }
     } catch {
       localStorage.removeItem('imi_token');
       sessionStorage.removeItem('imi_token');

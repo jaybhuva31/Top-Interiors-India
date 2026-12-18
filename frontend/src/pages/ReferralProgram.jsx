@@ -1,23 +1,48 @@
-import { useEffect, useState } from 'react';
-import { Award, Building2, Copy, Mail, Share2, Users } from 'lucide-react';
-import api, { extractErrorMessage } from '../services/api';
+import { useCallback, useEffect, useState } from 'react';
+import { AlertCircle, Award, Building2, Copy, Mail, RefreshCw, Share2, Users } from 'lucide-react';
+import api, { extractErrorMessage, toPlainObject } from '../services/api';
 import { useToast } from '../context/ToastContext';
 import Loading from '../components/Loading';
 
 export default function ReferralProgram() {
   const { showToast } = useToast();
   const [loading, setLoading] = useState(true);
+  const [apiError, setApiError] = useState('');
   const [summary, setSummary] = useState(null);
 
-  useEffect(() => {
-    api
-      .get('/api/referrals')
-      .then((res) => setSummary(res.data))
-      .catch((err) => showToast(extractErrorMessage(err), 'error'))
-      .finally(() => setLoading(false));
+  const loadReferrals = useCallback(async () => {
+    setLoading(true);
+    setApiError('');
+    try {
+      const res = await api.get('/api/referrals');
+      setSummary(toPlainObject(res.data));
+    } catch (err) {
+      const msg = extractErrorMessage(err, 'Unable to load referral details.');
+      setApiError(msg);
+      showToast(msg, 'error');
+    } finally {
+      setLoading(false);
+    }
   }, [showToast]);
 
+  useEffect(() => {
+    loadReferrals();
+  }, [loadReferrals]);
+
   if (loading) return <Loading message="Loading referral program..." />;
+
+  if (apiError) {
+    return (
+      <div className="empty-state-box">
+        <div className="empty-state-icon"><AlertCircle size={24} /></div>
+        <h3>Unable to Load Referral Program</h3>
+        <p>{apiError}</p>
+        <button type="button" className="btn btn-primary btn-sm" onClick={loadReferrals}>
+          <RefreshCw size={14} /> Retry
+        </button>
+      </div>
+    );
+  }
 
   const code = summary?.referral_code || '';
   const shareUrl = `${window.location.origin}/sign-up?ref=${encodeURIComponent(code)}`;

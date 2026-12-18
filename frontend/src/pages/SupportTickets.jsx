@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { LifeBuoy, Plus, Upload } from 'lucide-react';
-import api, { extractErrorMessage, getAssetUrl } from '../services/api';
+import { AlertCircle, LifeBuoy, Plus, RefreshCw, Upload } from 'lucide-react';
+import api, { extractErrorMessage, getAssetUrl, toArray } from '../services/api';
 import { useToast } from '../context/ToastContext';
 import Loading from '../components/Loading';
 import Modal from '../components/Modal';
@@ -9,6 +9,7 @@ import StatusBadge from '../components/StatusBadge';
 export default function SupportTickets() {
   const { showToast } = useToast();
   const [loading, setLoading] = useState(true);
+  const [apiError, setApiError] = useState('');
   const [tickets, setTickets] = useState([]);
 
   const [modalOpen, setModalOpen] = useState(false);
@@ -19,11 +20,14 @@ export default function SupportTickets() {
 
   const loadTickets = useCallback(async () => {
     setLoading(true);
+    setApiError('');
     try {
       const { data } = await api.get('/api/support-tickets');
-      setTickets(data.items || []);
+      setTickets(toArray(data?.items));
     } catch (err) {
-      showToast(extractErrorMessage(err), 'error');
+      const msg = extractErrorMessage(err, 'Unable to load support tickets.');
+      setApiError(msg);
+      showToast(msg, 'error');
     } finally {
       setLoading(false);
     }
@@ -91,6 +95,16 @@ export default function SupportTickets() {
 
       {loading ? (
         <Loading message="Loading support tickets..." />
+      ) : apiError ? (
+        <div className="empty-state-box">
+          <div className="empty-state-icon"><AlertCircle size={24} /></div>
+          <h3>Unable to Load Support Tickets</h3>
+          <p>{apiError}</p>
+          <button type="button" className="btn btn-primary btn-sm" onClick={loadTickets}>
+            <RefreshCw size={14} />
+            <span>Retry</span>
+          </button>
+        </div>
       ) : tickets.length === 0 ? (
         <div className="empty-state-box">
           <div className="empty-state-icon"><LifeBuoy size={24} /></div>

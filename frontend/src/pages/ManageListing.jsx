@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertCircle, ChevronDown, ChevronUp, Edit3, Plus, Trash2, Upload } from 'lucide-react';
-import api, { extractErrorMessage, getAssetUrl } from '../services/api';
+import { AlertCircle, ChevronDown, ChevronUp, Edit3, Plus, RefreshCw, Trash2, Upload } from 'lucide-react';
+import api, { extractErrorMessage, getAssetUrl, toArray, toPlainObject } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import Loading from '../components/Loading';
@@ -49,6 +49,7 @@ export default function ManageListing() {
   const { showToast } = useToast();
 
   const [loading, setLoading] = useState(true);
+  const [apiError, setApiError] = useState('');
   const [listing, setListing] = useState(null);
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState(INITIAL_FORM);
@@ -77,6 +78,7 @@ export default function ManageListing() {
 
   const loadData = useCallback(async () => {
     setLoading(true);
+    setApiError('');
     try {
       const [listingRes, catsRes, locsRes, optsRes] = await Promise.all([
         api.get('/api/listing/me'),
@@ -84,18 +86,21 @@ export default function ManageListing() {
         api.get('/api/meta/locations'),
         api.get('/api/meta/options'),
       ]);
-      const found = listingRes.data?.listing || null;
+      const rawListing = listingRes.data?.listing;
+      const found = rawListing && typeof rawListing === 'object' && !Array.isArray(rawListing) ? rawListing : null;
       setListing(found);
       if (found) {
-        setListingTypeFilter(found.listing_type);
+        setListingTypeFilter(found.listing_type || 'Company');
       }
-      setCategories(catsRes.data || []);
-      setStates(locsRes.data?.states || []);
-      setCitiesByState(locsRes.data?.cities_by_state || {});
-      setBrandOptions(optsRes.data?.brands || []);
-      setTagOptions(optsRes.data?.tags || []);
+      setCategories(toArray(catsRes.data));
+      setStates(toArray(locsRes.data?.states));
+      setCitiesByState(toPlainObject(locsRes.data?.cities_by_state));
+      setBrandOptions(toArray(optsRes.data?.brands));
+      setTagOptions(toArray(optsRes.data?.tags));
     } catch (err) {
-      showToast(extractErrorMessage(err), 'error');
+      const msg = extractErrorMessage(err, 'Unable to load listing management data.');
+      setApiError(msg);
+      showToast(msg, 'error');
     } finally {
       setLoading(false);
     }
@@ -131,11 +136,11 @@ export default function ManageListing() {
       logo_url: listing.logo_url || '',
       banner_url: listing.banner_url || '',
       website: listing.website || '',
-      gallery_urls: listing.gallery_urls || [],
-      brands: listing.brands || [],
-      tags: listing.tags || [],
-      business_hours: listing.business_hours || INITIAL_FORM.business_hours,
-      social_links: listing.social_links || INITIAL_FORM.social_links,
+      gallery_urls: toArray(listing.gallery_urls),
+      brands: toArray(listing.brands),
+      tags: toArray(listing.tags),
+      business_hours: toPlainObject(listing.business_hours).preset ? listing.business_hours : INITIAL_FORM.business_hours,
+      social_links: Object.keys(toPlainObject(listing.social_links)).length > 0 ? listing.social_links : INITIAL_FORM.social_links,
     });
     setShowForm(true);
   };
@@ -243,8 +248,25 @@ export default function ManageListing() {
 
   if (loading) return <Loading message="Loading vendor listing..." />;
 
+  if (apiError) {
+    return (
+      <div className="empty-state-box">
+        <div className="empty-state-icon">
+          <AlertCircle size={26} />
+        </div>
+        <h3>Unable to Load Listing Details</h3>
+        <p>{apiError}</p>
+        <button type="button" className="btn btn-primary" onClick={loadData}>
+          <RefreshCw size={15} />
+          <span>Retry</span>
+        </button>
+      </div>
+    );
+  }
+
   const canUploadGallery = user?.membership_plan === 'professional' || user?.membership_plan === 'premium';
-  const availableCities = form.state ? citiesByState[form.state] || [] : [];
+  const availableCities = form.state ? toArray(citiesByState[form.state]) : [];
+  const listingTags = toArray(listing?.tags);
 
   return (
     <div>
@@ -354,11 +376,11 @@ export default function ManageListing() {
             </div>
           </div>
 
-          {listing.tags?.length > 0 && (
+          {listingTags.length > 0 && (
             <div style={{ marginTop: 16 }}>
               <div style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 6 }}>Tags</div>
               <div className="chip-grid">
-                {listing.tags.map((t) => (
+                {listingTags.map((t) => (
                   <span key={t} className="select-chip selected">{t}</span>
                 ))}
               </div>

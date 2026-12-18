@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Facebook, Instagram, Linkedin, Youtube } from 'lucide-react';
+import { toArray } from '../services/api';
 import { useToast } from '../context/ToastContext';
 import Reveal from './Reveal';
 
@@ -37,8 +38,8 @@ export default function Footer({ categories = [] }) {
 
   const handleExploreClick = (item) => {
     if (item.categoryName) {
-      const match = categories.find(
-        (c) => c.name.toLowerCase() === item.categoryName.toLowerCase()
+      const match = toArray(categories).find(
+        (c) => c.name?.toLowerCase() === item.categoryName.toLowerCase()
       );
       if (match) {
         navigate(`/listing?category_id=${match.id}`);

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { MessageSquareReply, Star } from 'lucide-react';
-import api, { extractErrorMessage } from '../services/api';
+import { AlertCircle, MessageSquareReply, RefreshCw, Star } from 'lucide-react';
+import api, { extractErrorMessage, toArray } from '../services/api';
 import { useToast } from '../context/ToastContext';
 import Loading from '../components/Loading';
 
@@ -8,6 +8,7 @@ export default function Reviews() {
   const { showToast } = useToast();
   const [tab, setTab] = useState('received');
   const [loading, setLoading] = useState(true);
+  const [apiError, setApiError] = useState('');
   const [received, setReceived] = useState([]);
   const [sent, setSent] = useState([]);
   const [replyTargetId, setReplyTargetId] = useState(null);
@@ -16,15 +17,18 @@ export default function Reviews() {
 
   const loadReviews = useCallback(async () => {
     setLoading(true);
+    setApiError('');
     try {
       const [recRes, sentRes] = await Promise.all([
         api.get('/api/reviews/received'),
         api.get('/api/reviews/sent'),
       ]);
-      setReceived(recRes.data?.items || []);
-      setSent(sentRes.data?.items || []);
+      setReceived(toArray(recRes.data?.items));
+      setSent(toArray(sentRes.data?.items));
     } catch (err) {
-      showToast(extractErrorMessage(err), 'error');
+      const msg = extractErrorMessage(err, 'Unable to load reviews.');
+      setApiError(msg);
+      showToast(msg, 'error');
     } finally {
       setLoading(false);
     }
@@ -82,6 +86,16 @@ export default function Reviews() {
 
       {loading ? (
         <Loading message="Loading reviews..." />
+      ) : apiError ? (
+        <div className="empty-state-box">
+          <div className="empty-state-icon"><AlertCircle size={24} /></div>
+          <h3>Unable to Load Reviews</h3>
+          <p>{apiError}</p>
+          <button type="button" className="btn btn-primary btn-sm" onClick={loadReviews}>
+            <RefreshCw size={14} />
+            <span>Retry</span>
+          </button>
+        </div>
       ) : items.length === 0 ? (
         <div className="empty-state-box">
           <div className="empty-state-icon"><Star size={24} /></div>

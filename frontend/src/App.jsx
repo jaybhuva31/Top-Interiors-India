@@ -2,6 +2,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { ToastProvider } from './context/ToastContext';
 import ProtectedRoute from './components/ProtectedRoute';
+import ErrorBoundary from './components/ErrorBoundary';
 import DashboardLayout from './layouts/DashboardLayout';
 
 import Landing from './pages/Landing';
@@ -25,8 +26,20 @@ import SupportTickets from './pages/SupportTickets';
 function AccountPage({ children }) {
   return (
     <ProtectedRoute>
-      <DashboardLayout>{children}</DashboardLayout>
+      <DashboardLayout>
+        <ErrorBoundary compact title="Unable to display this account section">
+          {children}
+        </ErrorBoundary>
+      </DashboardLayout>
     </ProtectedRoute>
+  );
+}
+
+function PublicRoute({ children }) {
+  return (
+    <ErrorBoundary title="Unable to display this page">
+      {children}
+    </ErrorBoundary>
   );
 }
 
@@ -36,19 +49,19 @@ export default function App() {
       <ToastProvider>
         <BrowserRouter>
           <Routes>
-            <Route path="/" element={<Landing />} />
-            <Route path="/login" element={<Login />} />
-            <Route path="/sign-up" element={<SignUp />} />
-            <Route path="/listing" element={<VendorDirectory />} />
+            <Route path="/" element={<PublicRoute><Landing /></PublicRoute>} />
+            <Route path="/login" element={<PublicRoute><Login /></PublicRoute>} />
+            <Route path="/sign-up" element={<PublicRoute><SignUp /></PublicRoute>} />
+            <Route path="/listing" element={<PublicRoute><VendorDirectory /></PublicRoute>} />
             <Route
               path="/interior-designers-and-architects"
-              element={<VendorDirectory roleFilter="Architect/Designer" />}
+              element={<PublicRoute><VendorDirectory roleFilter="Architect/Designer" /></PublicRoute>}
             />
-            <Route path="/about-us" element={<InfoPage slug="about-us" />} />
-            <Route path="/ranking-algorithm" element={<InfoPage slug="ranking-algorithm" />} />
-            <Route path="/privacy-policy" element={<InfoPage slug="privacy-policy" />} />
-            <Route path="/terms-conditions" element={<InfoPage slug="terms-conditions" />} />
-            <Route path="/refund-cancellation-policy" element={<InfoPage slug="refund-cancellation-policy" />} />
+            <Route path="/about-us" element={<PublicRoute><InfoPage slug="about-us" /></PublicRoute>} />
+            <Route path="/ranking-algorithm" element={<PublicRoute><InfoPage slug="ranking-algorithm" /></PublicRoute>} />
+            <Route path="/privacy-policy" element={<PublicRoute><InfoPage slug="privacy-policy" /></PublicRoute>} />
+            <Route path="/terms-conditions" element={<PublicRoute><InfoPage slug="terms-conditions" /></PublicRoute>} />
+            <Route path="/refund-cancellation-policy" element={<PublicRoute><InfoPage slug="refund-cancellation-policy" /></PublicRoute>} />
 
             <Route path="/my-account" element={<Navigate to="/my-account/manage-listing" replace />} />
             <Route path="/my-account/dashboard" element={<AccountPage><Dashboard /></AccountPage>} />

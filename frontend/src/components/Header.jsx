@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { ArrowUpRight, Loader2, Menu, Search, User, X } from 'lucide-react';
-import api, { getAssetUrl } from '../services/api';
+import api, { getAssetUrl, toArray } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 
 export default function Header({ onOpenMobileDrawer, variant = 'dashboard' }) {
@@ -28,9 +28,13 @@ export default function Header({ onOpenMobileDrawer, variant = 'dashboard' }) {
     const timer = setTimeout(async () => {
       try {
         const { data } = await api.get('/api/meta/search-suggestions', { params: { q: query } });
-        setSuggestions(data);
+        setSuggestions({
+          categories: toArray(data?.categories),
+          cities: toArray(data?.cities),
+          vendors: toArray(data?.vendors),
+        });
       } catch {
-        // Ignore silent autocomplete failure
+        setSuggestions({ categories: [], cities: [], vendors: [] });
       } finally {
         setSearching(false);
       }

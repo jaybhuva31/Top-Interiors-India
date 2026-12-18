@@ -1,6 +1,15 @@
 import axios from 'axios';
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/+$/, '');
+export const isApiBaseConfigured = Boolean(API_BASE_URL);
+
+export function toArray(value) {
+  return Array.isArray(value) ? value : [];
+}
+
+export function toPlainObject(value) {
+  return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+}
 
 const api = axios.create({
   baseURL: API_BASE_URL,
@@ -18,7 +27,22 @@ api.interceptors.request.use((config) => {
 });
 
 api.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    const contentType = String(response?.headers?.['content-type'] || '').toLowerCase();
+    const isHtmlString =
+      typeof response?.data === 'string' &&
+      (contentType.includes('text/html') || /^\s*<!doctype|^\s*<html/i.test(response.data));
+
+    if (isHtmlString) {
+      const hint = API_BASE_URL
+        ? 'The backend returned an HTML page instead of JSON.'
+        : 'Backend API URL (VITE_API_BASE_URL) is not configured for this deployment.';
+      const err = new Error(hint);
+      err.isHtmlResponse = true;
+      return Promise.reject(err);
+    }
+    return response;
+  },
   (error) => {
     if (error.response?.status === 401) {
       const url = error.config?.url || '';

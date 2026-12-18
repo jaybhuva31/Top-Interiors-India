@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Heart, MapPin, Trash2 } from 'lucide-react';
-import api, { extractErrorMessage } from '../services/api';
+import { AlertCircle, Heart, MapPin, RefreshCw, Trash2 } from 'lucide-react';
+import api, { extractErrorMessage, toArray, toPlainObject } from '../services/api';
 import { useToast } from '../context/ToastContext';
 import Loading from '../components/Loading';
 
 export default function MyFavorites() {
   const { showToast } = useToast();
   const [loading, setLoading] = useState(true);
+  const [apiError, setApiError] = useState('');
   const [items, setItems] = useState([]);
   const [states, setStates] = useState([]);
   const [citiesByState, setCitiesByState] = useState({});
@@ -20,15 +21,16 @@ export default function MyFavorites() {
   useEffect(() => {
     Promise.all([api.get('/api/meta/categories'), api.get('/api/meta/locations')])
       .then(([catsRes, locsRes]) => {
-        setCategories(catsRes.data || []);
-        setStates(locsRes.data?.states || []);
-        setCitiesByState(locsRes.data?.cities_by_state || {});
+        setCategories(toArray(catsRes.data));
+        setStates(toArray(locsRes.data?.states));
+        setCitiesByState(toPlainObject(locsRes.data?.cities_by_state));
       })
       .catch(() => {});
   }, []);
 
   const loadFavorites = useCallback(async () => {
     setLoading(true);
+    setApiError('');
     try {
       const { data } = await api.get('/api/favorites', {
         params: {
@@ -37,9 +39,11 @@ export default function MyFavorites() {
           category_id: categoryFilter || undefined,
         },
       });
-      setItems(data.items || []);
+      setItems(toArray(data?.items));
     } catch (err) {
-      showToast(extractErrorMessage(err), 'error');
+      const msg = extractErrorMessage(err, 'Unable to load favorite vendors.');
+      setApiError(msg);
+      showToast(msg, 'error');
     } finally {
       setLoading(false);
     }
@@ -59,7 +63,7 @@ export default function MyFavorites() {
     }
   };
 
-  const availableCities = stateFilter ? citiesByState[stateFilter] || [] : [];
+  const availableCities = stateFilter ? toArray(citiesByState[stateFilter]) : [];
 
   return (
     <div>
@@ -122,6 +126,15 @@ export default function MyFavorites() {
 
       {loading ? (
         <Loading message="Loading favorites..." />
+      ) : apiError ? (
+        <div className="empty-state-box">
+          <div className="empty-state-icon"><AlertCircle size={24} /></div>
+          <h3>Unable to Load Favorites</h3>
+          <p>{apiError}</p>
+          <button type="button" className="btn btn-primary btn-sm" onClick={loadFavorites}>
+            <RefreshCw size={14} /> Retry
+          </button>
+        </div>
       ) : items.length === 0 ? (
         <div className="empty-state-box">
           <div className="empty-state-icon"><Heart size={24} /></div>

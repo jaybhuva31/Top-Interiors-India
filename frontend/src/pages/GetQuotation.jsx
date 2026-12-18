@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ClipboardList, Upload } from 'lucide-react';
-import api, { extractErrorMessage } from '../services/api';
+import { AlertCircle, ClipboardList, RefreshCw, Upload } from 'lucide-react';
+import api, { extractErrorMessage, toArray, toPlainObject } from '../services/api';
 import { useToast } from '../context/ToastContext';
 import Loading from '../components/Loading';
 import Modal from '../components/Modal';
@@ -28,6 +28,7 @@ export default function GetQuotation() {
   const [uploading, setUploading] = useState(false);
 
   const [loadingList, setLoadingList] = useState(false);
+  const [listError, setListError] = useState('');
   const [activeQuotes, setActiveQuotes] = useState([]);
   const [historyQuotes, setHistoryQuotes] = useState([]);
   const [historyStatus, setHistoryStatus] = useState('all');
@@ -40,8 +41,8 @@ export default function GetQuotation() {
   useEffect(() => {
     Promise.all([api.get('/api/meta/categories'), api.get('/api/meta/locations')])
       .then(([catsRes, locsRes]) => {
-        setCategories(catsRes.data || []);
-        setCitiesByState(locsRes.data?.cities_by_state || {});
+        setCategories(toArray(catsRes.data));
+        setCitiesByState(toPlainObject(locsRes.data?.cities_by_state));
       })
       .catch(() => {});
   }, []);
@@ -49,18 +50,21 @@ export default function GetQuotation() {
   const loadRfqs = useCallback(async () => {
     if (tab === 'request') return;
     setLoadingList(true);
+    setListError('');
     try {
       if (tab === 'active') {
         const { data } = await api.get('/api/rfqs', { params: { tab: 'active' } });
-        setActiveQuotes(data.items || []);
+        setActiveQuotes(toArray(data?.items));
       } else {
         const { data } = await api.get('/api/rfqs', {
           params: { tab: 'history', status_filter: historyStatus },
         });
-        setHistoryQuotes(data.items || []);
+        setHistoryQuotes(toArray(data?.items));
       }
     } catch (err) {
-      showToast(extractErrorMessage(err), 'error');
+      const msg = extractErrorMessage(err, 'Unable to load quotation requests.');
+      setListError(msg);
+      showToast(msg, 'error');
     } finally {
       setLoadingList(false);
     }
@@ -70,8 +74,8 @@ export default function GetQuotation() {
     loadRfqs();
   }, [loadRfqs]);
 
-  const allCities = Object.entries(citiesByState).flatMap(([state, cities]) =>
-    cities.map((city) => ({ city, state }))
+  const allCities = Object.entries(toPlainObject(citiesByState)).flatMap(([state, cities]) =>
+    toArray(cities).map((city) => ({ city, state }))
   );
 
   const handleCitySelect = (selectedCity) => {
@@ -336,6 +340,15 @@ export default function GetQuotation() {
       {tab === 'active' && (
         loadingList ? (
           <Loading message="Loading active quotes..." />
+        ) : listError ? (
+          <div className="empty-state-box">
+            <div className="empty-state-icon"><AlertCircle size={24} /></div>
+            <h3>Unable to Load Active Quotes</h3>
+            <p>{listError}</p>
+            <button type="button" className="btn btn-primary btn-sm" onClick={loadRfqs}>
+              <RefreshCw size={14} /> Retry
+            </button>
+          </div>
         ) : activeQuotes.length === 0 ? (
           <div className="empty-state-box">
             <div className="empty-state-icon"><ClipboardList size={24} /></div>
@@ -396,6 +409,15 @@ export default function GetQuotation() {
 
           {loadingList ? (
             <Loading message="Loading RFQ history..." />
+          ) : listError ? (
+            <div className="empty-state-box">
+              <div className="empty-state-icon"><AlertCircle size={24} /></div>
+              <h3>Unable to Load RFQ History</h3>
+              <p>{listError}</p>
+              <button type="button" className="btn btn-primary btn-sm" onClick={loadRfqs}>
+                <RefreshCw size={14} /> Retry
+              </button>
+            </div>
           ) : historyQuotes.length === 0 ? (
             <div className="empty-state-box">
               <div className="empty-state-icon"><ClipboardList size={24} /></div>

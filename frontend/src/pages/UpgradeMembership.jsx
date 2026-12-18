@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Check, Crown, X } from 'lucide-react';
-import api, { extractErrorMessage } from '../services/api';
+import { AlertCircle, Check, Crown, RefreshCw, X } from 'lucide-react';
+import api, { extractErrorMessage, toArray, toPlainObject } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import Loading from '../components/Loading';
@@ -11,16 +11,20 @@ export default function UpgradeMembership() {
   const { showToast } = useToast();
   const [tab, setTab] = useState('upgrade');
   const [loading, setLoading] = useState(true);
+  const [apiError, setApiError] = useState('');
   const [info, setInfo] = useState(null);
   const [upgradingKey, setUpgradingKey] = useState('');
 
   const loadMembership = useCallback(async () => {
     setLoading(true);
+    setApiError('');
     try {
       const { data } = await api.get('/api/membership');
-      setInfo(data);
+      setInfo(toPlainObject(data));
     } catch (err) {
-      showToast(extractErrorMessage(err), 'error');
+      const msg = extractErrorMessage(err, 'Unable to load membership details.');
+      setApiError(msg);
+      showToast(msg, 'error');
     } finally {
       setLoading(false);
     }
@@ -45,9 +49,23 @@ export default function UpgradeMembership() {
 
   if (loading) return <Loading message="Loading membership plans..." />;
 
+  if (apiError) {
+    return (
+      <div className="empty-state-box">
+        <div className="empty-state-icon"><AlertCircle size={24} /></div>
+        <h3>Unable to Load Membership Plans</h3>
+        <p>{apiError}</p>
+        <button type="button" className="btn btn-primary btn-sm" onClick={loadMembership}>
+          <RefreshCw size={14} />
+          <span>Retry</span>
+        </button>
+      </div>
+    );
+  }
+
   const currentPlan = info?.current_plan || 'free';
-  const plans = info?.plans || [];
-  const orders = info?.orders || [];
+  const plans = toArray(info?.plans);
+  const orders = toArray(info?.orders);
 
   return (
     <div>
@@ -172,13 +190,13 @@ export default function UpgradeMembership() {
                     </div>
 
                     <ul style={{ listStyle: 'none', padding: 0, margin: '0 0 18px', display: 'flex', flexDirection: 'column', gap: 8 }}>
-                      {plan.included.map((feat) => (
+                      {toArray(plan.included).map((feat) => (
                         <li key={feat} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13 }}>
                           <Check size={15} style={{ color: 'var(--primary)', flexShrink: 0 }} />
                           <span>{feat}</span>
                         </li>
                       ))}
-                      {plan.excluded.map((feat) => (
+                      {toArray(plan.excluded).map((feat) => (
                         <li key={feat} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: 'var(--text-muted)' }}>
                           <X size={15} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
                           <span>{feat}</span>
