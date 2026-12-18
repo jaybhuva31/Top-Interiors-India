@@ -1,0 +1,18 @@
+# Python / FastAPI
+backend/venv/
+backend/.env
+backend/__pycache__/
+backend/**/__pycache__/
+backend/uploads/*
+!backend/uploads/.gitkeep
+
+# Frontend / Vite
+frontend/node_modules/
+frontend/dist/
+frontend/.env
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+*.log
