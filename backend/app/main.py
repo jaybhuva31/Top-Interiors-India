@@ -2,9 +2,10 @@
 
 from contextlib import asynccontextmanager
 from pathlib import Path
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
+from sqlalchemy import text
 from app.config import get_settings
 from app.database import Base, SessionLocal, engine
 from app.routers import (
@@ -52,6 +53,7 @@ app = FastAPI(
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origin_list,
+    allow_origin_regex=settings.CORS_ORIGIN_REGEX or None,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -80,5 +82,13 @@ app.include_router(uploads.router)
 
 @app.get("/api/health", tags=["Health"])
 def health_check():
-    """Simple health check endpoint."""
-    return {"status": "ok", "service": settings.APP_NAME}
+    """Health check endpoint verifying FastAPI and MySQL database connectivity."""
+    try:
+        with engine.connect() as conn:
+            conn.execute(text("SELECT 1"))
+        return {"status": "ok", "service": settings.APP_NAME, "database": "connected"}
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=f"Database connection failed: {exc}",
+        )

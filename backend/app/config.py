@@ -17,12 +17,15 @@ class Settings(BaseSettings):
     DB_USER: str = "root"
     DB_PASSWORD: str = ""
     DB_NAME: str = "imi_vendor_dashboard"
+    DB_SSL: bool = False
+    DB_SSL_CA: str | None = None
 
     JWT_SECRET_KEY: str = "dev-secret-change-in-production"
     JWT_ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 1440
 
     CORS_ORIGINS: str = "http://localhost:5173,http://127.0.0.1:5173"
+    CORS_ORIGIN_REGEX: str | None = None
     UPLOAD_DIR: str = "uploads"
     MAX_UPLOAD_SIZE_MB: int = 5
 
@@ -43,8 +46,12 @@ class Settings(BaseSettings):
 
     @property
     def cors_origin_list(self) -> list[str]:
-        """Return CORS origins as a cleaned list."""
-        return [item.strip() for item in self.CORS_ORIGINS.split(",") if item.strip()]
+        """Return normalized CORS origins without trailing slashes."""
+        return [
+            item.strip().rstrip("/")
+            for item in self.CORS_ORIGINS.split(",")
+            if item.strip()
+        ]
 
 
 @lru_cache

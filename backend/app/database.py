@@ -1,15 +1,29 @@
 """SQLAlchemy engine, session factory, and declarative base."""
 
+import ssl
 from sqlalchemy import create_engine
 from sqlalchemy.orm import declarative_base, sessionmaker
 from app.config import get_settings
 
 settings = get_settings()
 
+connect_args = {}
+if settings.DB_SSL:
+    if settings.DB_SSL_CA:
+        connect_args["ssl"] = {"ca": settings.DB_SSL_CA}
+    else:
+        ctx = ssl.create_default_context()
+        ctx.check_hostname = False
+        ctx.verify_mode = ssl.CERT_NONE
+        connect_args["ssl"] = ctx
+
 engine = create_engine(
     settings.sqlalchemy_database_uri,
+    connect_args=connect_args,
     pool_pre_ping=True,
-    pool_recycle=3600,
+    pool_recycle=1800,
+    pool_size=5,
+    max_overflow=10,
     echo=False,
 )
 
