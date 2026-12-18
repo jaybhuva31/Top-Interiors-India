@@ -1,14 +1,14 @@
 """SQLAlchemy engine, session factory, and declarative base."""
 
 import ssl
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, text
 from sqlalchemy.orm import declarative_base, sessionmaker
 from app.config import get_settings
 
 settings = get_settings()
 
-connect_args = {}
-if settings.DB_SSL:
+connect_args = {"connect_timeout": 10}
+if settings.effective_db_ssl:
     if settings.DB_SSL_CA:
         connect_args["ssl"] = {"ca": settings.DB_SSL_CA}
     else:
@@ -29,6 +29,12 @@ engine = create_engine(
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 Base = declarative_base()
+
+
+def verify_database_connection() -> None:
+    """Execute a lightweight query to verify MySQL reachability."""
+    with engine.connect() as conn:
+        conn.execute(text("SELECT 1"))
 
 
 def get_db():

@@ -1,13 +1,14 @@
 """Main FastAPI entry point configuring routers, CORS, static uploads, and DB bootstrap."""
 
 from contextlib import asynccontextmanager
+import logging
 from pathlib import Path
 from fastapi import FastAPI, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
-from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
 from app.config import get_settings
-from app.database import Base, SessionLocal, engine
+from app.database import Base, SessionLocal, engine, verify_database_connection
 from app.routers import (
     auth,
     dashboard,
@@ -27,26 +28,40 @@ from app.routers import (
 )
 from app.seed import seed_database
 
+logger = logging.getLogger("imi.api")
 settings = get_settings()
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    """Ensure upload directory exists, create tables, and seed initial metadata."""
+    """Verify MySQL connectivity, create missing tables, and seed initial metadata."""
     Path(settings.UPLOAD_DIR).mkdir(parents=True, exist_ok=True)
-    Base.metadata.create_all(bind=engine)
-    db = SessionLocal()
+    logger.info("Initializing MySQL connection: %s", settings.database_target_summary)
+
     try:
-        seed_database(db)
-    finally:
-        db.close()
+        verify_database_connection()
+        Base.metadata.create_all(bind=engine)
+        db = SessionLocal()
+        try:
+            seed_database(db)
+        finally:
+            db.close()
+        logger.info("MySQL database verified and initialized successfully.")
+    except SQLAlchemyError as exc:
+        logger.error(
+            "MySQL connection failed for %s: %s. Check DB_HOST/DB_PORT/DB_USER/DB_PASSWORD/DB_NAME or DATABASE_URL.",
+            settings.database_target_summary,
+            exc.__class__.__name__,
+        )
+        raise
+
     yield
 
 
 app = FastAPI(
     title=settings.APP_NAME,
     version="1.0.0",
-    description="Python FastAPI + MySQL backend recreating the Top Interiors India Vendor Dashboard.",
+    description="Python FastAPI + MySQL backend for Top Interiors India.",
     lifespan=lifespan,
 )
 
@@ -84,11 +99,15 @@ app.include_router(uploads.router)
 def health_check():
     """Health check endpoint verifying FastAPI and MySQL database connectivity."""
     try:
-        with engine.connect() as conn:
-            conn.execute(text("SELECT 1"))
-        return {"status": "ok", "service": settings.APP_NAME, "database": "connected"}
+        verify_database_connection()
+        return {
+            "status": "ok",
+            "service": settings.APP_NAME,
+            "database": "connected",
+            "target": settings.database_target_summary,
+        }
     except Exception as exc:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail=f"Database connection failed: {exc}",
+            detail=f"Database connection failed: {exc.__class__.__name__}",
         )
