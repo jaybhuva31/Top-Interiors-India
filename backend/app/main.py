@@ -28,6 +28,7 @@ from app.routers import (
 )
 from app.seed import seed_database
 
+logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("imi.api")
 settings = get_settings()
 

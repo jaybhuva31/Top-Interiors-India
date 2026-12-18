@@ -3,6 +3,7 @@
 from functools import lru_cache
 import os
 from urllib.parse import parse_qs, quote_plus, urlencode, urlsplit, urlunsplit
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 LOCAL_HOSTS = {"127.0.0.1", "localhost", "::1", ""}
@@ -31,9 +32,23 @@ class Settings(BaseSettings):
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 1440
 
     CORS_ORIGINS: str = "http://localhost:5173,http://127.0.0.1:5173"
-    CORS_ORIGIN_REGEX: str | None = None
+    CORS_ORIGIN_REGEX: str | None = r"https://.*\.vercel\.app"
     UPLOAD_DIR: str = "uploads"
     MAX_UPLOAD_SIZE_MB: int = 5
+
+    @field_validator("DB_PORT", mode="before")
+    @classmethod
+    def _coerce_db_port(cls, value):
+        if value is None or (isinstance(value, str) and not value.strip()):
+            return 3306
+        return value
+
+    @field_validator("DB_SSL", mode="before")
+    @classmethod
+    def _coerce_db_ssl(cls, value):
+        if value is None or (isinstance(value, str) and not value.strip()):
+            return False
+        return value
 
     model_config = SettingsConfigDict(
         env_file=".env",
@@ -47,6 +62,8 @@ class Settings(BaseSettings):
         return (
             self.ENVIRONMENT.strip().lower() == "production"
             or os.getenv("RENDER", "").strip().lower() == "true"
+            or bool(os.getenv("RENDER_SERVICE_ID", "").strip())
+            or bool(os.getenv("RENDER_EXTERNAL_URL", "").strip())
         )
 
     @property

@@ -9,7 +9,11 @@ settings = get_settings()
 
 connect_args = {"connect_timeout": 10}
 if settings.effective_db_ssl:
-    if settings.DB_SSL_CA:
+    if settings.DB_SSL_CA and settings.DB_SSL_CA.strip().startswith("-----BEGIN"):
+        ctx = ssl.create_default_context()
+        ctx.load_verify_locations(cadata=settings.DB_SSL_CA)
+        connect_args["ssl"] = ctx
+    elif settings.DB_SSL_CA:
         connect_args["ssl"] = {"ca": settings.DB_SSL_CA}
     else:
         ctx = ssl.create_default_context()
